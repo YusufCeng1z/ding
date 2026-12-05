@@ -20,6 +20,11 @@ export default defineConfig({
   ],
   markdown: { shikiConfig: { theme: "github-light" } },
   vite: {
-    resolve: { alias: { '@yusufceng1z/ding': fileURLToPath(new URL('../../packages/core/src/index.ts', import.meta.url)) } },
+    resolve: {
+      // Resolve core from source so docs can build on their own.
+      alias: {
+        '@yusufceng1z/ding': fileURLToPath(new URL('../../packages/core/src/index.ts', import.meta.url)),
+      },
+    },
   },
 });
