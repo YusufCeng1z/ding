@@ -346,24 +346,39 @@ function watchDrag(slot: HTMLElement, id: string, t: Toaster): () => void {
 }
 
 function watchTimerBar(slot: HTMLElement, id: string, t: Toaster) {
-  const clock = t[countdown](id, sync);
+  const pill = slot.firstElementChild;
+  if (!pill) return () => {};
+  const clock = t[countdown](id, () => sync());
   if (!clock) return () => {};
 
-  const draw = () => {
-    const remaining = clock.remaining();
-    slot.style.setProperty('--tst-time-left', String(remaining));
-    return clock.running() && remaining > 0;
+  let animation: Animation | undefined;
+  // Frameworks can commit a newly added action bar after the store notifies us.
+  const observer = new MutationObserver(() => sync());
+  const sync = () => {
+    animation?.cancel();
+    animation = undefined;
+    observer.disconnect();
+    const item = t.getState().toasts.find(item => item.id === id);
+    if (!item || !(item.action || item.secondary) || item.duration <= 0) return;
+    const bar = pill.querySelector<HTMLElement>('.tst-timer');
+    if (!bar) {
+      observer.observe(pill, { childList: true });
+      return;
+    }
+    const fraction = clock.remaining();
+    const transform = `scaleX(${fraction})`;
+    bar.style.transform = transform;
+    if (clock.running() && fraction > 0) {
+      animation = bar.animate([{ transform }, { transform: 'scaleX(0)' }], {
+        duration: fraction * item.duration, easing: 'linear', fill: 'forwards',
+      });
+    }
   };
-  function sync() {
-    const item = t.getState().toasts.find((item) => item.id === id);
-    if ((item?.action || item?.secondary) && item.duration > 0 && draw() && !reduced()) run(draw);
-    else stop(draw);
-  }
   sync();
   return () => {
+    observer.disconnect();
     clock.unsubscribe();
-    stop(draw);
-    slot.style.removeProperty('--tst-time-left');
+    animation?.cancel();
   };
 }
 

@@ -487,7 +487,7 @@ describe('tab visibility', () => {
   });
 
   const barFraction = () =>
-    Number(viewport().querySelector<HTMLElement>('.tst-slot')!.style.getPropertyValue('--tst-time-left'));
+    Number(viewport().querySelector<HTMLElement>('.tst-timer')!.style.transform.match(/scaleX\(([^)]+)\)/)?.[1]);
 
   it('draws the countdown from the remaining lifetime before and after switching tabs', () => {
     mount();
@@ -502,10 +502,29 @@ describe('tab visibility', () => {
     setHidden(false);
     expect(barFraction()).toBeCloseTo(0.4);
     vi.advanceTimersByTime(200);
-    expect(barFraction()).toBeCloseTo(0.2, 1);
+    toast.pause(id);
+    expect(barFraction()).toBeCloseTo(0.2);
+    toast.resume(id);
     vi.advanceTimersByTime(200);
     expect(phase(id)).toBe('closing');
     expect(barFraction()).toBe(0);
+  });
+
+  it('animates the timer once between clock changes', () => {
+    mount();
+    const id = toast.success('Deleted', { duration: 2000, action: { label: 'Undo', onClick() {} } });
+    const bar = viewport().querySelector<HTMLElement>('.tst-timer')!;
+    const animate = vi.spyOn(bar, 'animate');
+    vi.advanceTimersByTime(450 + 500);
+    expect(animate).toHaveBeenCalledTimes(1);
+    expect(animate.mock.calls[0]).toEqual([
+      [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }],
+      { duration: 2000, easing: 'linear', fill: 'forwards' },
+    ]);
+    toast.pause(id);
+    expect(barFraction()).toBe(0.75);
+    toast.resume(id);
+    expect(animate.mock.lastCall?.[1]).toMatchObject({ duration: 1500 });
   });
 
   it('restarts the countdown bar when an open toast gets the same duration again', () => {
@@ -513,7 +532,9 @@ describe('tab visibility', () => {
     const options = { duration: 2000, action: { label: 'Undo', onClick() {} } };
     const id = toast.success('Deleted', options);
     vi.advanceTimersByTime(450 + 1500);
-    expect(barFraction()).toBeCloseTo(0.25, 1);
+    toast.pause(id);
+    expect(barFraction()).toBeCloseTo(0.25);
+    toast.resume(id);
     toast.success('Deleted again', options);
     expect(barFraction()).toBe(1);
     vi.advanceTimersByTime(1999);
@@ -533,7 +554,8 @@ describe('tab visibility', () => {
     expect(barFraction()).toBe(1);
     setHidden(false);
     vi.advanceTimersByTime(1500);
-    expect(barFraction()).toBeCloseTo(0.5, 1);
+    toast.pause(id);
+    expect(barFraction()).toBeCloseTo(0.5);
   });
 
   it('lets a toast that is already leaving finish while the tab is hidden', () => {
