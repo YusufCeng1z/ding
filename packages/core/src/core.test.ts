@@ -287,6 +287,21 @@ test('a failing custom sound callback does not stop the toast from opening', () 
   mock.timers.reset();
 });
 
+test('publishes the completed item and announcement together', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const t = createToaster();
+  const id = t.loading('Uploading', { progress: 0 });
+  const changes: ReturnType<typeof t.getState>[] = [];
+  t.subscribe(() => changes.push(t.getState()));
+  t.update(id, { type: 'success', title: 'Done', progress: null });
+  assert.equal(changes.length, 1);
+  const [item] = changes[0]!.toasts;
+  assert.equal(item?.type, 'success');
+  assert.equal(item?.duration, TIMING.duration);
+  assert.equal(changes[0]!.status.trim(), 'Done');
+  mock.timers.reset();
+});
+
 test('nonvisual configure options do not notify renderers', () => {
   const t = createToaster();
   let calls = 0;

@@ -65,22 +65,24 @@ export function createToaster() {
   let hidden = !!doc?.hidden;
 
   const emit = () => subs.forEach((fn) => fn());
-  const setToasts = (toasts: ToastItem[]) => {
-    state = { ...state, toasts };
-    emit();
-  };
-  /** Text goes into stable, always-mounted live regions. The trailing NBSP toggle re-announces identical text. */
-  const announce = (type: ToastType, title: string, description?: string) => {
+  const playSound = (type: ToastType) => {
     try {
       if (typeof sound === 'function') sound(type);
       else if (sound) chime(type, volume);
     } catch {
       // Sound is optional; a broken custom player must not prevent the toast from opening.
     }
-    flip = !flip;
-    const text = (description ? `${title}. ${description}` : title) + (flip ? '\u00a0' : '');
-    state = { ...state, [type === 'error' ? 'alert' : 'status']: text };
+  };
+  const setToasts = (toasts: ToastItem[], announcement?: ToastItem) => {
+    state = { ...state, toasts };
+    if (announcement) {
+      const { type, title, description } = announcement;
+      flip = !flip;
+      const text = (description ? `${title}. ${description}` : title) + (flip ? '\u00a0' : '');
+      state[type === 'error' ? 'alert' : 'status'] = text;
+    }
     emit();
+    if (announcement) playSound(announcement.type);
   };
   const find = (id: string) => state.toasts.find((t) => t.id === id);
   const patch = (id: string, p: Partial<ToastItem>) =>
@@ -136,26 +138,25 @@ export function createToaster() {
     if (cur) {
       if (same && (same.phase === 'closing' || same.phase === 'exit')) {
         clearTimeout(entries.get(same.id)?.phaseTimer);
-        patch(same.id, { phase: 'open' });
       }
       live.set(id, cur.id);
       owner.set(cur.id, id);
-      patch(cur.id, { count: 1 });
       apply(cur.id, {
         type, title, description: opts.description ?? '', action: opts.action ?? null, secondary: opts.secondary ?? null, meta: opts.meta ?? null, image: opts.image ?? null, className: opts.className ?? null,
         progress: opts.progress ?? null, ...(opts.duration !== undefined && { duration: opts.duration }),
-      });
+      }, { count: 1, phase: cur.phase === 'closing' || cur.phase === 'exit' ? 'open' : cur.phase });
       return id;
     }
     owner.set(id, id);
     const first = opts.duration ?? autoDuration(type, !!(opts.action || opts.secondary));
     const e: Entry = { startedAt: 0, remaining: first, base: first, paused: false };
     entries.set(id, e);
-    setToasts([
-      ...state.toasts,
-      { id, type, title, description: opts.description, phase: 'enter', duration: e.remaining, action: opts.action, secondary: opts.secondary, meta: opts.meta, image: opts.image, progress: opts.progress, count: 1, className: opts.className },
-    ]);
-    announce(type, title, opts.description);
+    const item: ToastItem = {
+      id, type, title, description: opts.description, phase: 'enter', duration: e.remaining,
+      action: opts.action, secondary: opts.secondary, meta: opts.meta, image: opts.image,
+      progress: opts.progress, count: 1, className: opts.className,
+    };
+    setToasts([...state.toasts, item], item);
     e.phaseTimer = setTimeout(() => {
       if (find(id)?.phase !== 'enter') return;
       patch(id, { phase: 'open' });
@@ -192,11 +193,11 @@ export function createToaster() {
     if (owner.get(id) === callerId) apply(id, p);
   }
 
-  function apply(id: string, p: ToastPatch) {
+  function apply(id: string, p: ToastPatch, lifecycle?: Pick<ToastItem, 'count' | 'phase'>) {
     const t = find(id);
     const e = entries.get(id);
     if (!t || !e) return;
-    patch(id, {
+    const next = { ...t, ...lifecycle,
       ...(p.title !== undefined && { title: p.title }),
       ...(p.description !== undefined && { description: p.description }),
       ...(p.progress !== undefined && { progress: p.progress ?? undefined }),
@@ -206,24 +207,19 @@ export function createToaster() {
       ...(p.image !== undefined && { image: p.image ?? undefined }),
       ...(p.className !== undefined && { className: p.className ?? undefined }),
       ...(p.type !== undefined && { type: p.type }),
-    });
-    if (p.duration !== undefined) e.remaining = p.duration;
-    else if (p.type !== undefined || p.action !== undefined || p.secondary !== undefined) {
-      const n = find(id)!;
-      e.remaining = autoDuration(n.type, !!(n.action || n.secondary));
-    }
+    };
     if (p.duration !== undefined || p.type !== undefined || p.action !== undefined || p.secondary !== undefined) {
+      e.remaining = p.duration ?? autoDuration(next.type, !!(next.action || next.secondary));
       e.base = e.remaining;
-      patch(id, { duration: e.remaining });
+      next.duration = e.remaining;
     }
-    startLife(id);
     // Progress ticks stay silent, but a completed progress bar with new copy is a result worth announcing.
     const quiet = p.progress !== undefined && p.type === undefined &&
       !(p.progress === 1 && ((p.title !== undefined && p.title !== t.title) ||
         (p.description !== undefined && p.description !== t.description)));
-    if (!quiet && (p.title !== undefined || p.description !== undefined || p.type !== undefined)) {
-      announce(p.type ?? t.type, p.title ?? t.title, p.description ?? t.description);
-    }
+    const announce = !quiet && (p.title !== undefined || p.description !== undefined || p.type !== undefined);
+    setToasts(state.toasts.map(item => item === t ? next : item), announce ? next : undefined);
+    startLife(id);
   }
 
   /** Run a toast's action. A returned patch morphs the toast in place; otherwise it closes. */

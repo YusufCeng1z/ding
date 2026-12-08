@@ -81,6 +81,24 @@ describe('mountToaster', () => {
     }
   });
 
+  it('updates progress without mutating copy or sibling toasts', () => {
+    mount();
+    toast.error('Held', { description: 'Still here' });
+    const id = toast.loading('Uploading', { description: 'Same copy', progress: 0 });
+    const observer = new MutationObserver(() => {});
+    observer.observe(viewport(), { subtree: true, attributes: true, childList: true, characterData: true });
+    try {
+      toast.update(id, { progress: 0.5 });
+      const bar = viewport().querySelector<HTMLElement>('.tst-progress')!;
+      expect(bar.style.getPropertyValue('--pg')).toBe('0.5');
+      expect(observer.takeRecords().map(r => r.target)).toEqual([bar]);
+      toast.update(id, { progress: null });
+      expect(bar.isConnected).toBe(false);
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it('dismisses a sticky toast from its close button', () => {
     mount();
     const id = toast.error('Boom', { duration: 0 });

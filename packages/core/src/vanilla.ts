@@ -116,30 +116,49 @@ export function mountToaster(
   });
   const releaseKeys = retainToastKeys();
 
-  const nodes = new Map<string, { slot: HTMLElement; off?: () => void; type?: string }>();
+  type Slot = { slot: HTMLElement; off?: () => void; type?: string; item?: ToastItem; bar?: HTMLElement };
+  const nodes = new Map<string, Slot>();
+  let previous: ReturnType<typeof store.getState> | undefined;
 
-  function build(t: ToastItem) {
+  function build(): Slot {
     const slot = el('div', 'tst-slot', vp);
     slot.tabIndex = -1; // reachable with Alt+T so a toast without buttons can still be paused
     el('div', 'tst', slot);
-    return { slot } as { slot: HTMLElement; off?: () => void; type?: string };
+    return { slot };
   }
 
   function render() {
     const s = store.getState();
-    vp.dataset.position = s.position;
-    vp.dataset.tstTheme = s.theme;
-    vp.setAttribute('aria-label', s.labels.region);
-    status.textContent = s.status;
-    alert.textContent = s.alert;
+    const prev = previous;
+    previous = s;
+    if (s.position !== prev?.position) vp.dataset.position = s.position;
+    if (s.theme !== prev?.theme) vp.dataset.tstTheme = s.theme;
+    if (s.labels.region !== prev?.labels.region) vp.setAttribute('aria-label', s.labels.region);
+    if (s.status !== prev?.status) status.textContent = s.status;
+    if (s.alert !== prev?.alert) alert.textContent = s.alert;
+    const labelsChanged = s.labels.dismiss !== prev?.labels.dismiss;
+    if (s.toasts === prev?.toasts && !labelsChanged) return;
     const live = new Set(s.toasts.map((t) => t.id));
     for (const [id, n] of nodes) if (!live.has(id)) (n.off?.(), n.slot.remove(), nodes.delete(id));
     s.toasts.forEach((t, idx) => {
       let n = nodes.get(t.id);
-      if (!n) nodes.set(t.id, (n = build(t)));
+      if (!n) nodes.set(t.id, (n = build()));
       const i = s.toasts.length - 1 - idx;
-      n.slot.style.setProperty('--tst-i', String(i));
+      if (s.toasts.length !== prev?.toasts.length || !n.item) n.slot.style.setProperty('--tst-i', String(i));
+      const old = n.item;
+      if (old === t && !labelsChanged) return;
+      n.item = t;
       const card = n.slot.firstElementChild as HTMLElement;
+      if (old?.progress !== t.progress) {
+        if (t.progress === undefined) {
+          n.bar?.remove();
+          n.bar = undefined;
+        } else {
+          n.bar ??= card.insertBefore(el('div', 'tst-progress'), card.firstChild);
+          n.bar.style.setProperty('--pg', String(t.progress));
+        }
+      }
+      if (old && !labelsChanged && (Object.keys(t) as (keyof ToastItem)[]).every(key => key === 'progress' || t[key] === old[key])) return;
       card.className = t.className ? `tst ${t.className}` : 'tst';
       card.dataset.phase = t.phase;
       card.dataset.type = t.type;
@@ -157,9 +176,6 @@ export function mountToaster(
       const timer = card.querySelector<HTMLElement>('.tst-timer');
       if (!timed) timer?.remove();
       else if (!timer) el('div', 'tst-timer', card);
-      let bar = card.querySelector<HTMLElement>('.tst-progress');
-      if (t.progress === undefined) bar?.remove();
-      else (bar ??= card.insertBefore(el('div', 'tst-progress'), card.firstChild)).style.setProperty('--pg', String(t.progress));
       let body = card.querySelector<HTMLElement>('.tst-body');
       if (!body) {
         body = el('div', 'tst-body', card);
@@ -177,7 +193,7 @@ export function mountToaster(
       }
       let desc = copy.querySelector('.tst-desc');
       if (!t.description) desc?.remove();
-      else (desc ??= el('div', 'tst-desc', copy)).textContent = t.description;
+      else if (t.description !== old?.description) (desc ??= el('div', 'tst-desc', copy)).textContent = t.description;
       let sec = body.querySelector<HTMLButtonElement>('.tst-secondary');
       if (!t.secondary) sec?.remove();
       else {
