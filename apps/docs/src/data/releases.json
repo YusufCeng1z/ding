@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.0.11",
+    "slug": "0-0-11",
+    "date": "2026-12-08",
+    "summary": "Own-slot toasts and lighter updates",
+    "description": "Changes in Ding 0.0.11: opt-in ownSlot toasts, fewer renders per update and a countdown bar that no longer needs per-frame JavaScript.",
+    "body": "<section class=\"entry\" aria-labelledby=\"ownslot-011\">\n        <h2 id=\"ownslot-011\">A timed toast can keep its own place <span class=\"tag\">Added</span></h2>\n        <p>Until now only held toasts (<code>duration: 0</code>) kept a slot of their own. A timed toast with an action, such as an Undo that counts down for six seconds, still shared the replaceable slot with ordinary notifications, so the next <code>info()</code> call wiped the Undo away. Pass <code>ownSlot: true</code> when you create the toast and later calls open beside it instead of replacing it. The countdown keeps running, <code>dismiss(id)</code> and <code>update(id)</code> still work, and it applies in every <code>held</code> mode. Without the flag nothing changes.</p>\n        <p class=\"credit\">Requested by <a href=\"https://github.com/netanelnagar\">netanelnagar</a> in <a href=\"https://github.com/YusufCeng1z/ding/issues/53\">issue 53</a>.</p>\n      </section>\n      <section class=\"entry\" aria-labelledby=\"updates-011\">\n        <h2 id=\"updates-011\">One publish per toast update <span class=\"tag\">Improved</span></h2>\n        <p>Updating a toast used to emit several store notifications for a single change, and the DOM renderer re-read every field on every frame of a progress bar. A completed upload, for example, went from three notifications to one, and a progress tick now writes only the bar it belongs to. Sound is played after the render, so it no longer competes with the paint.</p>\n        <p class=\"credit\">Contributed by <a href=\"https://github.com/MathiasWP\">MathiasWP</a> in <a href=\"https://github.com/YusufCeng1z/ding/pull/56\">pull request 56</a>.</p>\n      </section>\n      <section class=\"entry\" aria-labelledby=\"countdown-011\">\n        <h2 id=\"countdown-011\">The countdown bar animates without per-frame JavaScript <span class=\"tag\">Improved</span></h2>\n        <p>The timer bar is driven by the Web Animations API instead of a value written on every frame, and it re-syncs when a toast is paused, resumed or reset. Pausing a toast now freezes the bar exactly where it stopped, and the browser can skip the work when nothing is visible.</p>\n        <p class=\"credit\">Contributed by <a href=\"https://github.com/MathiasWP\">MathiasWP</a> in <a href=\"https://github.com/YusufCeng1z/ding/pull/57\">pull request 57</a>.</p>\n      </section>"
+  },
+  {
     "version": "0.0.10",
     "slug": "0-0-10",
     "date": "2026-12-08",
