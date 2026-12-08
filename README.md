@@ -186,7 +186,7 @@ toast.success('Message deleted', {
 | `meta` | Small trailing text, such as `now` or `⌘V` |
 | `progress` | `0` to `1`, draws a thin bar at the bottom |
 | `duration` | Milliseconds before it closes. `0` keeps it until dismissed. Default `5000` |
-| `ownSlot` | Keeps this toast out of the shared quick-toast slot, so a later call does not replace it |
+| `ownSlot` | Never lets a later call replace this toast, in any `held` mode |
 | `id` | Reuse an id so repeated calls from one place stay one caller |
 
 By default, errors, loading toasts and toasts with a button stay until dismissed. Hover, keyboard focus and a hidden tab pause the countdown on timed toasts. Repeating the same toast adds a counter (×2).
@@ -221,7 +221,7 @@ A toast is held when it stays until dismissed: an error, a toast with a button, 
 toast.configure({ held: 'replace' }); // always one toast
 ```
 
-A toast with a duration can still keep its own card. Pass `ownSlot: true` when the toast carries something the user may act on, such as Undo: it counts down normally, but the next quick toast opens beside it instead of replacing it.
+A toast with a duration can still keep its own card. Pass `ownSlot: true` when the toast carries something the user may act on, such as Undo: it counts down normally, but the next quick toast opens beside it instead of replacing it. The toast is never replaced, whatever `held` mode you use — even `held: 'replace'` opens the new toast beside it, unless you update that toast by its own id. Only held toasts (`duration: 0`) stay indefinitely; an `ownSlot` toast still closes when its countdown ends.
 
 ```ts
 toast.success('Item removed', { duration: 6000, action: { label: 'Undo', onClick: undo }, ownSlot: true });

@@ -132,6 +132,8 @@ export function createToaster() {
       return id;
     }
     let cur = same ?? open.at(-1);
+    // An ownSlot toast is never morphed away, whatever the held mode.
+    if (!same && cur && entries.get(cur.id)?.own === true) cur = undefined;
     if (held === 'list' && !same) {
       // a held toast keeps its own slot. A quick toast reuses the newest quick slot, or opens one next to the held ones.
       const keepsSlot = (t: ToastItem) => isHeld(t) || entries.get(t.id)?.own === true;

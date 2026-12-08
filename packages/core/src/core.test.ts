@@ -526,6 +526,24 @@ test('an ownSlot toast still closes when its own duration ends', () => {
   }
 });
 
+test("ownSlot is not replaced in held: 'queue' either", () => {
+  const t = createToaster();
+  t.configure({ held: 'queue' });
+  t.success('Item removed', { duration: 6000, action: { label: 'Undo', onClick: () => undefined }, ownSlot: true });
+  t.info('Sync complete');
+  assert.deepEqual(t.getState().toasts.map((x) => x.title), ['Item removed', 'Sync complete'], 'the undo toast is never morphed away');
+  t.dismiss();
+});
+
+test("ownSlot is not replaced in held: 'replace' either", () => {
+  const t = createToaster();
+  t.configure({ held: 'replace' });
+  t.success('Item removed', { duration: 6000, action: { label: 'Undo', onClick: () => undefined }, ownSlot: true });
+  t.info('Sync complete');
+  assert.deepEqual(t.getState().toasts.map((x) => x.title), ['Item removed', 'Sync complete'], 'ownSlot overrides the single-toast mode');
+  t.dismiss();
+});
+
 test('without a held toast one toast still morphs; a loading toast is not held', () => {
   const t = createToaster();
   t.success('a');
