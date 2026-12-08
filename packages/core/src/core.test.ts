@@ -496,6 +496,36 @@ test('a held toast keeps its slot: a quick toast opens beside it, the next quick
   mock.timers.reset();
 });
 
+test('ownSlot keeps a timed action toast out of the quick-toast slot', () => {
+  const t = createToaster();
+  t.success('Item removed', { duration: 6000, action: { label: 'Undo', onClick: () => undefined }, ownSlot: true });
+  t.info('Sync complete');
+  assert.deepEqual(t.getState().toasts.map((x) => x.title), ['Item removed', 'Sync complete'], 'the undo toast keeps its slot');
+  t.info('Another');
+  assert.deepEqual(t.getState().toasts.map((x) => x.title), ['Item removed', 'Another'], 'quick toasts still share one slot');
+  t.dismiss();
+});
+
+test('an ownSlot toast still closes when its own duration ends', () => {
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const t = createToaster();
+    t.success('Item removed', { duration: 6000, ownSlot: true });
+    t.info('Sync complete');
+    mock.timers.tick(TIMING.openDelay);
+    mock.timers.tick(5000);
+    mock.timers.tick(TIMING.closing);
+    mock.timers.tick(TIMING.exit + 1);
+    assert.deepEqual(t.getState().toasts.map((x) => x.title), ['Item removed'], 'the quick toast finished first');
+    mock.timers.tick(1000);
+    mock.timers.tick(TIMING.closing);
+    mock.timers.tick(TIMING.exit + 1);
+    assert.deepEqual(t.getState().toasts, [], 'the own-slot toast leaves on its own');
+  } finally {
+    mock.timers.reset();
+  }
+});
+
 test('without a held toast one toast still morphs; a loading toast is not held', () => {
   const t = createToaster();
   t.success('a');

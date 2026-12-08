@@ -186,6 +186,7 @@ toast.success('Message deleted', {
 | `meta` | Small trailing text, such as `now` or `⌘V` |
 | `progress` | `0` to `1`, draws a thin bar at the bottom |
 | `duration` | Milliseconds before it closes. `0` keeps it until dismissed. Default `5000` |
+| `ownSlot` | Keeps this toast out of the shared quick-toast slot, so a later call does not replace it |
 | `id` | Reuse an id so repeated calls from one place stay one caller |
 
 By default, errors, loading toasts and toasts with a button stay until dismissed. Hover, keyboard focus and a hidden tab pause the countdown on timed toasts. Repeating the same toast adds a counter (×2).
@@ -218,6 +219,13 @@ A toast is held when it stays until dismissed: an error, a toast with a button, 
 
 ```ts
 toast.configure({ held: 'replace' }); // always one toast
+```
+
+A toast with a duration can still keep its own card. Pass `ownSlot: true` when the toast carries something the user may act on, such as Undo: it counts down normally, but the next quick toast opens beside it instead of replacing it.
+
+```ts
+toast.success('Item removed', { duration: 6000, action: { label: 'Undo', onClick: undo }, ownSlot: true });
+toast.info('Sync complete'); // separate card, the Undo toast keeps its countdown
 ```
 
 Set it with `toast.configure`, or pass `held` to `mountToaster` in plain DOM.

@@ -36,6 +36,11 @@ export interface ToastOptions {
   progress?: number;
   /** Extra class on the toast element (`.tst`), for styling one toast. Style it as `.tst.your-class`. */
   className?: string;
+  /**
+   * Keep this toast out of the shared quick-toast slot, so a later call does not replace it.
+   * It still closes when its own duration ends, and `dismiss(id)`/`update(id)` work as usual.
+   */
+  ownSlot?: boolean;
 }
 export interface ToastPatch {
   title?: string;

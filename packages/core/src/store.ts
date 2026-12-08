@@ -28,6 +28,8 @@ interface Entry {
   /** full duration, restored when the toast is bumped; 0 = sticky */
   base: number;
   paused: boolean;
+  /** keeps its slot in held: 'list' even with a duration */
+  own: boolean;
   countdownSubs?: Set<() => void>;
 }
 
@@ -132,8 +134,9 @@ export function createToaster() {
     let cur = same ?? open.at(-1);
     if (held === 'list' && !same) {
       // a held toast keeps its own slot. A quick toast reuses the newest quick slot, or opens one next to the held ones.
-      if (!holds) cur = open.filter((t) => !isHeld(t)).at(-1);
-      else if (cur && isHeld(cur)) cur = undefined;
+      const keepsSlot = (t: ToastItem) => isHeld(t) || entries.get(t.id)?.own === true;
+      if (!holds) cur = open.filter((t) => !keepsSlot(t)).at(-1);
+      else if (cur && keepsSlot(cur)) cur = undefined;
     }
     if (cur) {
       if (same && (same.phase === 'closing' || same.phase === 'exit')) {
@@ -149,7 +152,7 @@ export function createToaster() {
     }
     owner.set(id, id);
     const first = opts.duration ?? autoDuration(type, !!(opts.action || opts.secondary));
-    const e: Entry = { startedAt: 0, remaining: first, base: first, paused: false };
+    const e: Entry = { startedAt: 0, remaining: first, base: first, paused: false, own: opts.ownSlot === true };
     entries.set(id, e);
     const item: ToastItem = {
       id, type, title, description: opts.description, phase: 'enter', duration: e.remaining,
